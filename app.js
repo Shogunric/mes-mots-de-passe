@@ -1,7 +1,7 @@
 /* Mes mots de passe — coffre local chiffré. Les données ne quittent jamais l'appareil. */
 'use strict';
 {
-const APPV='1.0.0';
+const APPV='1.1.0';
 /* ================= outils ================= */
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -38,7 +38,10 @@ const nl=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();
 const ICON_E='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
 const ICON_D='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
 const ICON_R='<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" style="vertical-align:-2px"><path d="M4 12a8 8 0 0 1 14-5l2-2v6h-6l2.5-2.5A5.5 5.5 0 0 0 6.5 12M20 12a8 8 0 0 1-14 5l-2 2v-6h6l-2.5 2.5A5.5 5.5 0 0 0 17.5 12" fill="currentColor"/></svg>';
-const LOGO='<img src="icons/icon-192.png" width="34" height="34" alt="" style="border-radius:8px">';
+const LOGO='<img src="icons/icon-192.png" width="40" height="40" alt="">';
+const ICON_MOON='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>';
+const ICON_SUN='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>';
+const hashN=t=>[...String(t)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
 
 function parseAmount(s){
   if(s==null)return NaN;s=String(s).trim();if(!s)return NaN;let neg=false;
@@ -98,7 +101,7 @@ const minsLeft=()=>Math.ceil((PERIOD-(Math.floor(Date.now()/1000)%PERIOD))/60);
 const leftTxt=per=>(per||PERIOD)>=120?'Le code actuel change dans '+minsLeft()+' min.':'Le code change toutes les 30 secondes : tapez-le avant qu’il change.';
 const appName=per=>(per||PERIOD)>=120?'Aegis':'Microsoft Authenticator';
 const AUTH={3600:{t:'Aegis : code toutes les heures',d:'à installer, gratuit (Google Play Store)'},30:{t:'Microsoft Authenticator : code toutes les 30 s',d:'l’appli que vous avez déjà (marche aussi avec Google Authenticator)'}};
-const perSeg=(name,per)=>'<div class="seg" role="radiogroup" aria-label="Appli de code">'+[3600,30].map(v=>'<label><input type="radio" name="'+name+'" value="'+v+'"'+(v===per?' checked':'')+'><span style="flex-direction:column;padding:8px 12px;line-height:1.25">'+AUTH[v].t+'<small style="font-weight:400;font-size:13px;opacity:.8">'+AUTH[v].d+'</small></span></label>').join('')+'</div>';
+const perSeg=(name,per)=>'<div class="seg" role="radiogroup" aria-label="Appli de code">'+[3600,30].map(v=>'<label><input type="radio" name="'+name+'" value="'+v+'"'+(v===per?' checked':'')+'><span class="col">'+AUTH[v].t+'<small>'+AUTH[v].d+'</small></span></label>').join('')+'</div>';
 const authSteps=per=>per>=120?'<li>Installez <b>Aegis Authenticator</b> (gratuit, Google Play Store).</li><li>Dans Aegis, touchez <b>+</b> puis <b>Scanner un code QR</b>, et visez le carré ci-dessous.</li><li>Tapez ici le code à 6 chiffres qu’Aegis affiche.</li>':'<li>Ouvrez <b>Microsoft Authenticator</b>.</li><li>Touchez <b>+</b> (Ajouter un compte), puis <b>Autre compte (Google, Facebook, etc.)</b>, et visez le carré ci-dessous.</li><li>Tapez ici le code à 6 chiffres affiché sous « Mes mots de passe ».</li>';
 function otpUri(secretB32,user,per){per=per||PERIOD;const lab=encodeURIComponent('Mes mots de passe:'+user);return 'otpauth://totp/'+lab+'?secret='+secretB32+'&issuer='+encodeURIComponent('Mes mots de passe')+'&algorithm=SHA1&digits=6&period='+per}
 function qrSvg(text){try{const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:5,margin:2,scalable:true})}catch(e){return '<p class="err">QR code indisponible : utilisez la clé ci-dessous.</p>'}}
@@ -121,7 +124,7 @@ async function saveVault(){if(!V)return;V.saved=new Date().toISOString();await S
 async function encData(){return aesEnc(dataKey,te.encode(JSON.stringify(S)),aadFor(V.user))}
 function save(){if(!S||!dataKey)return;setStore('Enregistrement…');clearTimeout(pendingSave);pendingSave=setTimeout(()=>{pendingSave=null;flush()},400)}
 function flush(){saving=saving.then(async()=>{if(!S||!dataKey)return;try{V.data=await encData();await saveVault();saveErr=false;setStore('Chiffré et enregistré sur cet appareil')}catch(e){saveErr=true;setStore('Échec de l’enregistrement',true)}});return saving}
-function setStore(t,warn){const e=$('#store');if(!e)return;e.textContent=t;e.classList.toggle('warn',!!warn)}
+function setStore(t,warn){document.querySelectorAll('.store').forEach(e=>{e.textContent=t;e.classList.toggle('warn',!!warn)})}
 async function createVault(user,pw,secretU8,rcCode,data,per){
   const aad=aadFor(user),dek=rand(32);
   const v={app:'mes-mots-de-passe',v:1,user,kdf:'PBKDF2-SHA256',pw:await wrapDek(pw,PW_ITER,dek,aad),rc:await wrapDek(normRc(rcCode),RC_ITER,dek,aad)};
@@ -135,11 +138,11 @@ function validVault(v){return v&&v.app==='mes-mots-de-passe'&&v.v===1&&v.user&&v
 
 /* ================= écrans d'accès ================= */
 const G=$('#gcard');let SU=null,LG=null,gateTimer=null;
-function showGate(html,wide){clearInterval(gateTimer);$('#app').hidden=true;$('#gate').hidden=false;G.className='gcard'+(wide?' w':'');G.innerHTML=html;const f=G.querySelector('input:not([type=checkbox]):not([type=file])');if(f)setTimeout(()=>f.focus(),30)}
+function showGate(html,wide){clearInterval(gateTimer);$('#app').hidden=true;$('#gate').hidden=false;G.className='gcard'+(wide?' w':'');G.innerHTML=html;const f=G.querySelector('input:not([type=checkbox]):not([type=file])');if(f)setTimeout(()=>{const a=document.activeElement;if(!a||a===document.body||!G.contains(a))f.focus()},30)}
 const dots=(n,of)=>'<div class="steps-dots" aria-label="Étape '+n+' sur '+of+'">'+Array.from({length:of},(_,i)=>'<i class="'+(i<n?'on':'')+'"></i>').join('')+'</div>';
-const head=(t,sub)=>'<div class="glogo">'+LOGO+'Mes mots de passe</div><h1 style="font-size:28px">'+t+'</h1>'+(sub?'<p class="hint" style="margin:0">'+sub+'</p>':'');
+const head=(t,sub)=>'<div class="glogo">'+LOGO+'Mes mots de passe</div><h1 class="gtitle">'+t+'</h1>'+(sub?'<p class="hint" style="margin:0">'+sub+'</p>':'');
 function gWelcome(){
-  showGate(head('Bienvenue','Votre coffre à mots de passe, privé : tout reste chiffré sur cet appareil. Rien n’est envoyé sur internet.')+
+  showGate(head('Bienvenue 👋','Votre coffre à mots de passe, privé : tout reste chiffré sur cet appareil. Rien n’est envoyé sur internet.')+
     '<button class="btn wide" type="button" data-g="setup">Première fois : créer mon accès</button>'+
     '<label class="btn ghost wide" for="g-vault">J’ai déjà l’appli sur un autre appareil</label><input type="file" id="g-vault" accept=".json,application/json" class="vh">'+
     '<p class="hint" style="margin:0">Deuxième bouton : choisissez le <b>fichier chiffré</b> téléchargé depuis l’autre appareil (Réglages → Télécharger le fichier chiffré), puis connectez-vous avec le même identifiant, le même mot de passe et le même code.</p><p class="err" id="g-err"></p>'+installBtn());
@@ -182,7 +185,7 @@ function gSetup2(recover){
 }
 function gSetup3(){
   showGate(dots(3,3)+head('Votre code de secours','Si vous oubliez votre mot de passe ou perdez votre téléphone, ce code est le <b>seul</b> moyen de rouvrir l’appli.')+
-    '<div class="secret" style="font-size:18px">'+esc(fmtRc(SU.rc))+'</div>'+
+    '<div class="secret big">'+esc(fmtRc(SU.rc))+'</div>'+
     '<div class="callout warn">Recopiez-le <b>sur papier</b> et rangez-le en lieu sûr (pas dans le téléphone). Sans lui, un mot de passe oublié = données perdues.</div>'+
     '<button class="btn sm ghost" type="button" data-g="copy-rc">Copier le code</button>'+
     '<label class="chk"><input type="checkbox" id="g-ok"> J’ai recopié mon code de secours et je l’ai rangé.</label><p class="err" id="g-err"></p>'+
@@ -197,7 +200,7 @@ async function finishSetup(data){
 }
 function gLogin(msg,typed){
   LG=null;const w=guard.wait();
-  showGate(head('Bonjour','Ouvrez votre coffre.')+
+  showGate(head('Bonjour 👋','Ouvrez votre coffre à mots de passe.')+
     '<form id="g-form" class="frow" style="gap:12px" novalidate><div class="frow"><label for="g-user">Identifiant</label><input id="g-user" autocomplete="username" autocapitalize="none" spellcheck="false" value="'+esc(typed||lsGet('mp-lastuser')||'')+'"></div>'+
     '<div class="frow"><label for="g-pw">Mot de passe maître</label><input id="g-pw" type="password" autocomplete="current-password"></div><p class="err" id="g-err">'+esc(msg||'')+'</p>'+
     '<button class="btn wide" type="submit" id="g-go"'+(w?' disabled':'')+'>'+(w?'Patientez '+w+' s':'Continuer')+'</button></form>'+
@@ -244,7 +247,7 @@ async function finishRecover(){
   V.mfa=await aesEnc(key,SU.secret,aad);V.per=SU.per||PERIOD;
   const d=await aesDec(key,V.data,aad);S=norm(JSON.parse(td.decode(d)));dataKey=key;USER=V.user;await saveVault();
   const rc=SU.rc;SU=null;
-  showGate(head('C’est réparé','Nouveau mot de passe et nouveau code enregistrés. Voici votre <b>nouveau</b> code de secours (l’ancien ne marche plus) :')+'<div class="secret" style="font-size:18px">'+esc(fmtRc(rc))+'</div><div class="callout warn">Recopiez-le sur papier avant de continuer.</div><button class="btn wide" type="button" data-g="enter">Ouvrir mes comptes</button>',true);
+  showGate(head('C’est réparé','Nouveau mot de passe et nouveau code enregistrés. Voici votre <b>nouveau</b> code de secours (l’ancien ne marche plus) :')+'<div class="secret big">'+esc(fmtRc(rc))+'</div><div class="callout warn">Recopiez-le sur papier avant de continuer.</div><button class="btn wide" type="button" data-g="enter">Ouvrir mon coffre</button>',true);
 }
 async function importVaultFile(file,errSel){
   try{const v=JSON.parse(await file.text());if(!validVault(v))throw 0;return v}catch(e){const el=$(errSel);if(el)el.textContent='Ce fichier n’est pas un fichier chiffré de « Mes mots de passe ».';return null}
@@ -266,7 +269,7 @@ G.addEventListener('change',async e=>{const el=e.target;
   if(el.id==='g-show'){['g-pw','g-pw2'].forEach(id=>{const i=$('#'+id);if(i)i.type=el.checked?'text':'password'})}
   else if(el.id==='g-vault'){const f=el.files[0];el.value='';if(!f)return;const v=await importVaultFile(f,'#g-err');if(!v)return;V=v;await Store.set('vault',v);lsSet('mp-lastuser',v.user);gLogin()}
 });
-G.addEventListener('input',e=>{if(e.target.id==='g-pw'&&$('#g-meter')){const sc=pwScore(e.target.value,SU&&SU.user||normUser(val('g-user')));const m=$('#g-meter');m.style.width=(e.target.value?(sc+1)*20:0)+'%';m.style.background=sc>=3?'var(--pos)':sc>=2?'var(--brown)':'var(--neg)';$('#g-pwtxt').textContent=e.target.value?'Solidité : '+PW_TXT[sc]:'Au moins 12 caractères.'}});
+G.addEventListener('input',e=>{if(e.target.id==='g-pw'&&$('#g-meter')){const sc=pwScore(e.target.value,SU&&SU.user||normUser(val('g-user')));const m=$('#g-meter');m.style.width=(e.target.value?(sc+1)*20:0)+'%';m.style.background=sc>=3?'var(--brand)':sc>=2?'var(--acc-fill)':'var(--neg-fill)';$('#g-pwtxt').textContent=e.target.value?'Solidité : '+PW_TXT[sc]:'Au moins 12 caractères.'}});
 
 
 /* ================= données ================= */
@@ -296,7 +299,7 @@ function norm(o){
 /* ================= solidité et générateur ================= */
 const COMMON=['password','motdepasse','azerty','qwerty','123456','soleil','bonjour','doudou','chouchou','loulou','marseille','iloveyou','admin','welcome','abc123','000000','111111','football','princesse'];
 const STR=['Très faible','Faible','Moyen','Bon','Excellent'];
-const STRC=['var(--neg)','var(--neg)','var(--brown)','var(--pos)','var(--pos)'];
+const STRC=['var(--neg-fill)','var(--neg-fill)','var(--acc-fill)','var(--brand)','var(--brand)'];
 function strength(pw){
   if(!pw)return{s:0,bits:0};let pool=0;if(/[a-z]/.test(pw))pool+=26;if(/[A-Z]/.test(pw))pool+=26;if(/\d/.test(pw))pool+=10;if(/[^A-Za-z0-9]/.test(pw))pool+=33;
   let bits=pw.length*Math.log2(pool||1);const low=pw.toLowerCase();
@@ -324,9 +327,11 @@ const colorPw=pw=>Array.from(pw).map(c=>/\d/.test(c)?'<span class="d">'+esc(c)+'
 let S=null,V=null,dataKey=null,USER='',lastAct=Date.now(),pendingSave=null,saving=Promise.resolve(),saveErr=false;
 let FL='all',Q='',SORT='name',SEL=null,HF='weak',GEN=null,clipT=null;const REVEAL=new Set();
 const folderName=id=>(S.folders.find(f=>f.id===id)||{name:''}).name;
-const PAL=['#0b5d78','#a8551b','#2f4a5a','#c0106f','#1f7f95','#8a4b16','#4a5d8f'];
-const tagColor=t=>{let h=0;for(const c of String(t))h=(h*31+c.charCodeAt(0))>>>0;return PAL[h%PAL.length]};
-const tagHTML=it=>'<span class="tag" style="background:'+tagColor(it.title)+'" aria-hidden="true">'+esc((it.title.trim()[0]||'?').toUpperCase())+'</span>';
+const tagHTML=it=>'<span class="tag c'+(hashN(String(it.title).toLowerCase())%4)+'" aria-hidden="true">'+esc((String(it.title).trim()[0]||'?').toUpperCase())+'</span>';
+const TYPE_E={login:'🔑',card:'💳',note:'📝',wifi:'📶'};
+function updTheme(){const d=!!(window.UI&&UI.dark());document.querySelectorAll('[data-act="theme"]').forEach(b=>{b.innerHTML=d?ICON_SUN:ICON_MOON;const l=d?'Passer en mode clair':'Passer en mode sombre';b.setAttribute('aria-label',l);b.title=l})}
+function syncUi(){if(!window.UI)return;const u=UI.get();document.querySelectorAll('[name=ui-theme]').forEach(r=>r.checked=r.value===u.theme);document.querySelectorAll('[name=ui-size]').forEach(r=>r.checked=r.value===u.size)}
+const narrow=()=>matchMedia('(max-width:1100px)').matches;
 const hostOf=u=>String(u||'').replace(/^[a-z]+:\/\//i,'').replace(/^www\./i,'').split(/[\/?#]/)[0];
 const href=u=>{u=String(u||'').trim();if(/^https?:\/\//i.test(u))return u;if(/^[\w-]+(\.[\w-]+)+([\/?#].*)?$/.test(u))return 'https://'+u;return null};
 const hasPw=it=>(it.type==='login'||it.type==='wifi')&&!!it.fields.pw;
@@ -343,7 +348,7 @@ function audit(){
 function enterApp(){clearInterval(gateTimer);$('#gate').hidden=true;$('#app').hidden=false;G.innerHTML='';lastAct=Date.now();render();setStore('Chiffré et enregistré sur cet appareil')}
 async function lock(reason){if(!S)return;if(pendingSave){clearTimeout(pendingSave);pendingSave=null;await flush()}else await saving;clearDom();gLogin(reason||'')}
 function clearDom(){
-  S=null;dataKey=null;SEL=null;GEN=null;REVEAL.clear();closeModal();$('#toast').hidden=true;
+  S=null;dataKey=null;SEL=null;GEN=null;REVEAL.clear();closeModal();$('#toast').hidden=true;document.title='Mes mots de passe';
   ['side','chipnav','listcol','detail','page'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=''});$('#detail').classList.remove('open');$('#q').value='';Q='';FL='all';
 }
 ['pointerdown','keydown','wheel','touchstart'].forEach(ev=>addEventListener(ev,()=>{lastAct=Date.now()},{passive:true}));
@@ -355,7 +360,7 @@ let undoFn=null,toastT=null;
 function toast(msg,undo){$('#tmsg').textContent=msg;undoFn=undo||null;$('#tundo').hidden=!undo;$('#toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$('#toast').hidden=true;undoFn=null},6000)}
 function commit(msg,fn,silent){const prev=JSON.stringify(S);fn();render();save();if(msg)toast(msg,silent?null:()=>{if(!S)return;S=JSON.parse(prev);render();save();toast('Modification annulée')})}
 let mOk=null,mLast=null;
-function openModal(title,body,ok,okLabel,danger){mLast=document.activeElement;$('#mtitle').textContent=title;$('#mbody').innerHTML=body;$('#merr').textContent='';const b=$('#mok');b.textContent=okLabel||'Enregistrer';b.className='btn'+(danger?' danger':'');b.disabled=false;mOk=ok;$('#modal').hidden=false;setTimeout(()=>{const f=$('#mbody input:not([type=radio]):not([type=checkbox]):not([disabled]):not([type=range]),#mbody select,#mbody textarea');(f||b).focus()},30)}
+function openModal(title,body,ok,okLabel,danger){mLast=document.activeElement;$('#mtitle').textContent=title;$('#mbody').innerHTML=body;$('#merr').textContent='';const b=$('#mok');b.textContent=okLabel||'Enregistrer';b.className='btn'+(danger?' danger':'');b.disabled=false;mOk=ok;$('#modal').hidden=false;setTimeout(()=>{if($('#mform').contains(document.activeElement))return;const f=$('#mbody input:not([type=radio]):not([type=checkbox]):not([disabled]):not([type=range]),#mbody select,#mbody textarea');(f||b).focus()},30)}
 function closeModal(){$('#modal').hidden=true;mOk=null;$('#mbody').innerHTML='';if(mLast&&mLast.focus&&document.contains(mLast))mLast.focus()}
 function ask(title,text,okLabel,fn){openModal(title,'<p style="margin:0">'+text+'</p>',()=>{fn()},okLabel,true)}
 const val=id=>{const e=document.getElementById(id);return e?e.value:''};
@@ -375,17 +380,19 @@ function render(){
   const vault=p==='coffre';$('#shell').hidden=false;$('#listcol').hidden=!vault;$('#detail').hidden=!vault;$('#page').hidden=vault;
   if(vault){$('#shell').style.gridTemplateColumns='';renderList();renderDetail()}
   else{$('#shell').hidden=true;({generateur:rGen,sante:rHealth,reglages:rSettings})[p]()}
-  document.querySelectorAll('#side .nav,#chipnav [data-act]').forEach(b=>{const id=b.dataset.id;b.classList.toggle('on',vault?(b.dataset.act==='filter'&&id===FL):(b.dataset.act==='page'&&id===p))});
-  if(!vault){const pg=$('#page');pg.style.display='';}
+  document.querySelectorAll('#side .nav,#chipnav [data-act]').forEach(b=>{const id=b.dataset.id,on=vault?(b.dataset.act==='filter'&&id===FL):(b.dataset.act==='page'&&id===p);b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  document.querySelectorAll('[data-nav]').forEach(a=>{const on=a.dataset.nav===p;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  const bad=audit().bad.size,tb=$('#tb-bad');if(tb){tb.hidden=!bad;tb.textContent=bad;tb.setAttribute('aria-label',bad+' à corriger')}
+  document.title=({coffre:'Coffre',generateur:'Générateur',sante:'Santé des mots de passe',reglages:'Réglages'})[p]+' · Mes mots de passe';updTheme();
 }
 function counts(){const c={all:S.items.length,fav:0,nofolder:0};Object.keys(TYPES).forEach(t=>c['type:'+t]=0);S.folders.forEach(f=>c['folder:'+f.id]=0);S.items.forEach(it=>{if(it.fav)c.fav++;c['type:'+it.type]++;if(it.folder&&('folder:'+it.folder) in c)c['folder:'+it.folder]++;else c.nofolder++});return c}
 function renderSide(){
-  const c=counts(),a=audit(),nav=(id,label,n,act)=>'<button class="nav" type="button" data-act="'+(act||'filter')+'" data-id="'+esc(id)+'"><span>'+label+'</span>'+(n!==undefined&&n!==''?'<small>'+n+'</small>':'')+'</button>';
-  $('#side').innerHTML=nav('all','Tous les éléments',c.all)+nav('fav','Favoris',c.fav)+
-    '<h3>Types</h3>'+Object.entries(TYPES).map(([k,t])=>nav('type:'+k,t.p,c['type:'+k])).join('')+
-    '<h3>Dossiers</h3>'+S.folders.map(f=>nav('folder:'+f.id,esc(f.name),c['folder:'+f.id])).join('')+(c.nofolder?nav('nofolder','Sans dossier',c.nofolder):'')+'<button class="nav" type="button" data-act="folder-new"><span style="color:var(--pos)">+ Nouveau dossier</span></button>'+
-    '<h3>Outils</h3><button class="nav" type="button" data-act="page" data-id="generateur"><span>Générateur</span></button><button class="nav" type="button" data-act="page" data-id="sante"><span>Santé des mots de passe</span>'+(a.bad.size?'<small class="warnb">'+a.bad.size+'</small>':'')+'</button><button class="nav" type="button" data-act="page" data-id="reglages"><span>Réglages</span></button>';
-  $('#chipnav').innerHTML=[['all','Tous'],['fav','Favoris'],...Object.entries(TYPES).map(([k,t])=>['type:'+k,t.p]),...S.folders.map(f=>['folder:'+f.id,f.name])].map(([id,l])=>'<button type="button" data-act="filter" data-id="'+esc(id)+'">'+esc(l)+'</button>').join('')+'<button type="button" data-act="page" data-id="generateur">Générateur</button><button type="button" data-act="page" data-id="sante">Santé'+(a.bad.size?' ('+a.bad.size+')':'')+'</button><button type="button" data-act="page" data-id="reglages">Réglages</button>';
+  const c=counts(),a=audit(),nav=(id,ico,label,n,act)=>'<button class="nav" type="button" data-act="'+(act||'filter')+'" data-id="'+esc(id)+'"><span aria-hidden="true">'+ico+'</span><span>'+label+'</span>'+(n!==undefined&&n!==''?'<span class="cnt">'+n+'</span>':'')+'</button>';
+  $('#side').innerHTML=nav('all','🗂️','Tous les éléments',c.all)+nav('fav','⭐','Favoris',c.fav)+
+    '<h3 class="sh3">Types</h3>'+Object.entries(TYPES).map(([k,t])=>nav('type:'+k,TYPE_E[k],t.p,c['type:'+k])).join('')+
+    '<h3 class="sh3">Dossiers</h3>'+S.folders.map(f=>nav('folder:'+f.id,'📁',esc(f.name),c['folder:'+f.id])).join('')+(c.nofolder?nav('nofolder','📄','Sans dossier',c.nofolder):'')+'<button class="nav" type="button" data-act="folder-new"><span aria-hidden="true">➕</span><span style="color:var(--brand-ink);font-weight:700">Nouveau dossier</span></button>'+
+    '<h3 class="sh3">Outils</h3><button class="nav" type="button" data-act="page" data-id="generateur"><span aria-hidden="true">🎲</span><span>Générateur</span></button><button class="nav" type="button" data-act="page" data-id="sante"><span aria-hidden="true">💚</span><span>Santé des mots de passe</span>'+(a.bad.size?'<span class="warnb" aria-label="'+a.bad.size+' à corriger">'+a.bad.size+'</span>':'')+'</button><button class="nav" type="button" data-act="page" data-id="reglages"><span aria-hidden="true">⚙️</span><span>Réglages</span></button>';
+  $('#chipnav').innerHTML=[['all','Tous'],['fav','⭐ Favoris'],...Object.entries(TYPES).map(([k,t])=>['type:'+k,TYPE_E[k]+' '+t.p]),...S.folders.map(f=>['folder:'+f.id,'📁 '+f.name])].map(([id,l])=>'<button type="button" data-act="filter" data-id="'+esc(id)+'">'+esc(l)+'</button>').join('');
 }
 function filtered(){
   const q=nl(Q.trim());let L=S.items.filter(it=>FL==='all'||(FL==='fav'&&it.fav)||(FL.startsWith('type:')&&it.type===FL.slice(5))||(FL.startsWith('folder:')&&it.folder===FL.slice(7))||(FL==='nofolder'&&!S.folders.some(f=>f.id===it.folder)));
@@ -395,18 +402,18 @@ function filtered(){
 function flTitle(){if(FL==='all')return 'Tous les éléments';if(FL==='fav')return 'Favoris';if(FL==='nofolder')return 'Sans dossier';if(FL.startsWith('type:'))return TYPES[FL.slice(5)].p;return folderName(FL.slice(7))||'Dossier'}
 function renderList(){
   const L=filtered(),a=audit();
-  if(!S.items.length){$('#listcol').innerHTML='<div class="emptybig"><h2>Votre coffre est vide</h2><p class="hint" style="margin:0">Ajoutez votre premier mot de passe, ou importez ceux enregistrés dans Chrome, Edge ou Firefox.</p><div class="btns"><button class="btn" type="button" data-act="new">+ Ajouter un mot de passe</button><a class="btn ghost" href="#reglages">Importer depuis mon navigateur</a></div></div>';return}
+  if(!S.items.length){$('#listcol').innerHTML='<div class="emptybig panel"><span class="big-ico" aria-hidden="true">🔐</span><h2>Votre coffre est vide</h2><p class="hint" style="margin:0">Ajoutez votre premier mot de passe, ou importez ceux enregistrés dans Chrome, Edge ou Firefox.</p><div class="btns"><button class="btn" type="button" data-act="new">+ Ajouter un mot de passe</button><a class="btn ghost" href="#reglages">Importer depuis mon navigateur</a></div></div>';return}
   $('#listcol').innerHTML='<div class="lhead"><h1>'+esc(Q?'Recherche « '+Q+' »':flTitle())+'</h1><select id="sort" aria-label="Trier"><option value="name"'+(SORT==='name'?' selected':'')+'>Nom A → Z</option><option value="recent"'+(SORT==='recent'?' selected':'')+'>Modifiés récemment</option></select></div>'+
-    '<p class="hint" style="margin:-6px 0 10px">'+L.length+' élément'+(L.length>1?'s':'')+'</p>'+
-    (L.length?'<div class="items">'+L.map(it=>{const flags=(it.fav?'<span class="pill fav" title="Favori">★</span>':'')+(a.breached.includes(it)?'<span class="pill bad">exposé</span>':a.weak.includes(it)?'<span class="pill bad">faible</span>':a.reused.includes(it)?'<span class="pill bad">réutilisé</span>':'');
-      return '<button class="item'+(it.id===SEL?' on':'')+'" type="button" data-act="open" data-id="'+esc(it.id)+'">'+tagHTML(it)+'<span><b>'+esc(it.title)+'</b><small>'+esc(subOf(it))+'</small></span><span class="flags">'+flags+'</span></button>'}).join('')+'</div>':empty('Aucun élément ne correspond.'));
+    '<p class="hint lcount">'+L.length+' élément'+(L.length>1?'s':'')+'</p>'+
+    (L.length?'<div class="panel listpanel"><div class="items">'+L.map(it=>{const flags=(it.fav?'<span class="pill fav" title="Favori">★</span>':'')+(a.breached.includes(it)?'<span class="pill bad">exposé</span>':a.weak.includes(it)?'<span class="pill bad">faible</span>':a.reused.includes(it)?'<span class="pill bad">réutilisé</span>':'');
+      return '<button class="item'+(it.id===SEL?' on':'')+'" type="button" data-act="open" data-id="'+esc(it.id)+'">'+tagHTML(it)+'<span><b>'+esc(it.title)+'</b><small>'+esc(subOf(it))+'</small></span><span class="flags">'+flags+'</span></button>'}).join('')+'</div></div>':empty('Aucun élément ne correspond.'));
 }
 function fieldRow(it,key,label,o){
   const v=it.fields[key];if(!v)return '';const secret=o&&o.secret,shown=!secret||REVEAL.has(it.id+':'+key),mono=o&&o.mono,id=esc(it.id+':'+key);
   let disp=shown?esc(v):'•'.repeat(Math.min(14,Math.max(8,v.length)));
   if(key==='url'&&href(v))disp='<a href="'+esc(href(v))+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>';
   if(key==='pw'&&shown)disp=colorPw(v);
-  let extra='';if(key==='pw'){const st=strength(v);extra='<div class="meter2" style="grid-column:1/-1"><i style="width:'+((st.s+1)*20)+'%;background:'+STRC[st.s]+'"></i></div><small style="grid-column:1/-1;color:var(--mute);font-size:13px">Solidité : '+STR[st.s]+(it.breach&&it.breach.n?' · <b class="neg">trouvé '+it.breach.n.toLocaleString('fr-FR')+' fois dans des fuites de données</b>':it.breach?' · aucune fuite connue':'')+'</small>'}
+  let extra='';if(key==='pw'){const st=strength(v);extra='<div class="meter2"><i style="width:'+((st.s+1)*20)+'%;background:'+STRC[st.s]+'"></i></div><small class="st">Solidité : '+STR[st.s]+(it.breach&&it.breach.n?' · <b class="neg">trouvé '+it.breach.n.toLocaleString('fr-FR')+' fois dans des fuites de données</b>':it.breach?' · aucune fuite connue':'')+'</small>'}
   return '<div class="field"><span>'+label+'</span><div class="v'+(mono||key==='pw'?' mono':'')+'">'+disp+'</div><div class="fbtns">'+(secret?'<button class="ib" type="button" data-act="reveal" data-id="'+id+'" aria-label="'+(shown?'Masquer':'Afficher')+'" title="'+(shown?'Masquer':'Afficher')+'">'+(shown?ICON_HIDE:ICON_EYE)+'</button>':'')+'<button class="ib" type="button" data-act="copy" data-id="'+id+'" title="Copier" aria-label="Copier '+esc(label)+'">'+ICON_COPY+'</button></div>'+extra+'</div>';
 }
 const ICON_EYE='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
@@ -414,7 +421,7 @@ const ICON_HIDE='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="tr
 const ICON_COPY='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
 function renderDetail(){
   const d=$('#detail'),it=SEL&&S.items.find(x=>x.id===SEL);
-  if(!it){SEL=null;d.classList.remove('open');d.innerHTML=S.items.length?'<div class="emptybig"><h2>Choisissez un élément</h2><p class="hint" style="margin:0">Cliquez sur un élément de la liste pour voir son identifiant et son mot de passe, et les copier en un clic.</p></div>':'';return}
+  if(!it){SEL=null;d.classList.remove('open');d.innerHTML=S.items.length?'<div class="emptybig"><span class="big-ico" aria-hidden="true">👈</span><h2>Choisissez un élément</h2><p class="hint" style="margin:0">Cliquez sur un élément de la liste pour voir son identifiant et son mot de passe, et les copier en un clic.</p></div>':'';return}
   d.classList.add('open');const f=it.fields;let rows='';
   if(it.type==='login')rows=fieldRow(it,'user','Identifiant ou e-mail')+fieldRow(it,'pw','Mot de passe',{secret:true})+fieldRow(it,'url','Adresse du site');
   if(it.type==='card')rows=fieldRow(it,'holder','Titulaire')+fieldRow(it,'number','Numéro de carte',{secret:true,mono:true})+fieldRow(it,'exp','Expiration',{mono:true})+fieldRow(it,'cvv','Cryptogramme',{secret:true,mono:true});
@@ -422,7 +429,7 @@ function renderDetail(){
   if(it.type==='note')rows=fieldRow(it,'text','Contenu',{secret:true});
   if(it.notes)rows+='<div class="field"><span>Notes</span><div class="v">'+esc(it.notes)+'</div><div class="fbtns"><button class="ib" type="button" data-act="copy" data-id="'+esc(it.id)+':notes" title="Copier" aria-label="Copier les notes">'+ICON_COPY+'</button></div></div>';
   const hist=it.history.length?'<details style="margin-top:12px"><summary class="lnk" style="display:inline">Anciens mots de passe ('+it.history.length+')</summary>'+it.history.map((h,i)=>'<div class="field"><span>Utilisé jusqu’au '+esc(frDt(h.date))+'</span><div class="v mono">'+(REVEAL.has(it.id+':h'+i)?esc(h.pw):'••••••••')+'</div><div class="fbtns"><button class="ib" type="button" data-act="reveal" data-id="'+esc(it.id)+':h'+i+'" aria-label="Afficher">'+ICON_EYE+'</button><button class="ib" type="button" data-act="copy" data-id="'+esc(it.id)+':h'+i+'" aria-label="Copier">'+ICON_COPY+'</button></div></div>').join('')+'</details>':'';
-  d.innerHTML='<button class="btn sm ghost backbtn" type="button" data-act="close-detail" style="margin-bottom:12px">← Retour à la liste</button><div class="dhead">'+tagHTML(it)+'<div><h2>'+esc(it.title)+'</h2><p>'+TYPES[it.type].n+(folderName(it.folder)?' · '+esc(folderName(it.folder)):'')+'</p></div></div>'+rows+hist+
+  d.innerHTML='<button class="btn sm ghost backbtn" type="button" data-act="close-detail">← Retour à la liste</button><div class="dhead">'+tagHTML(it)+'<div><h2>'+esc(it.title)+'</h2><p>'+TYPES[it.type].n+(folderName(it.folder)?' · '+esc(folderName(it.folder)):'')+'</p></div></div>'+rows+hist+
     '<div class="dfoot"><button class="btn sm" type="button" data-act="edit" data-id="'+esc(it.id)+'">Modifier</button><button class="btn sm ghost" type="button" data-act="fav" data-id="'+esc(it.id)+'">'+(it.fav?'★ Retirer des favoris':'☆ Mettre en favori')+'</button>'+(it.type==='login'&&href(f.url)?'<a class="btn sm ghost" href="'+esc(href(f.url))+'" target="_blank" rel="noopener noreferrer">Ouvrir le site</a>':'')+'<button class="btn sm ghost danger" type="button" data-act="del" data-id="'+esc(it.id)+'">Supprimer</button></div>'+
     '<p class="dmeta">Créé le '+esc(frDt(it.created))+' · modifié le '+esc(frDt(it.updated))+(hasPw(it)?' · mot de passe changé le '+esc(frDt(it.pwChanged)):'')+'</p>';
 }
@@ -431,7 +438,7 @@ const frDt=s=>{const d=new Date(s);return isNaN(d)?'':pad(d.getDate())+'/'+pad(d
 /* ----- générateur ----- */
 function rGen(){
   const o=S.prefs.gen;if(!GEN)GEN=generate(o);
-  $('#page').innerHTML='<h1 style="margin-bottom:6px">Générateur de mots de passe</h1><p class="hint" style="margin:0 0 18px">Un mot de passe différent et long pour chaque site : c’est la meilleure protection. L’appli s’en souvient pour vous.</p>'+
+  $('#page').innerHTML='<h1 style="margin-bottom:6px">Générateur de mots de passe</h1><p class="hint" style="margin:.2rem 0 1.1rem">Un mot de passe différent et long pour chaque site : c’est la meilleure protection. L’appli s’en souvient pour vous.</p>'+
     '<div class="grid2"><div class="panel"><div class="gen" id="gen-out">'+colorPw(GEN.pw)+'</div><div class="meter2" style="height:8px"><i style="width:'+Math.min(100,GEN.bits/1.2)+'%;background:'+STRC[strength(GEN.pw).s]+'"></i></div>'+
     '<p style="margin:8px 0 0"><b>'+STR[strength(GEN.pw).s]+'</b> · environ '+Math.round(GEN.bits)+' bits · un ordinateur puissant mettrait <b>'+crackTime(GEN.bits)+'</b> à le deviner.</p>'+
     '<div class="btns" style="margin-top:14px"><button class="btn" type="button" data-act="gen-copy">Copier</button><button class="btn ghost" type="button" data-act="gen-new">Générer un autre</button><button class="btn ghost" type="button" data-act="gen-use">Créer un élément avec</button></div></div>'+
@@ -443,14 +450,14 @@ function rGen(){
 }
 /* ----- santé ----- */
 function rHealth(){
-  const a=audit(),r=46,C=2*Math.PI*r,col=a.score>=80?'var(--pos)':a.score>=50?'var(--brown)':'var(--neg)';
+  const a=audit(),r=46,C=2*Math.PI*r,col=a.score>=80?'var(--brand)':a.score>=50?'var(--acc-fill)':'var(--neg-fill)';
   const lists={weak:[a.weak,'Mots de passe faibles','Trop courts ou trop faciles à deviner. Remplacez-les par un mot de passe généré.'],reused:[a.reused,'Mots de passe réutilisés','Le même mot de passe sert à plusieurs sites : si l’un fuit, tous sont en danger.'],breached:[a.breached,'Mots de passe exposés','Ils figurent dans des fuites de données publiques : changez-les en priorité.'],old:[a.old,'Pas changés depuis plus d’un an','Pas forcément grave, mais pensez à les renouveler pour vos comptes importants.']};
   const cur=lists[HF];
-  $('#page').innerHTML='<h1 style="margin-bottom:18px">Santé des mots de passe</h1><div class="panel"><div class="score"><svg class="ring" viewBox="0 0 120 120" role="img" aria-label="Score '+a.score+' sur 100"><circle cx="60" cy="60" r="'+r+'" fill="none" stroke="var(--soft)" stroke-width="14"/><circle cx="60" cy="60" r="'+r+'" fill="none" stroke="'+col+'" stroke-width="14" stroke-linecap="round" stroke-dasharray="'+(C*a.score/100).toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 60 60)"/><text x="60" y="68" text-anchor="middle" style="font:800 30px Overpass,system-ui,sans-serif;fill:var(--ink)">'+a.score+'</text></svg>'+
+  $('#page').innerHTML='<h1 style="margin-bottom:18px">Santé des mots de passe</h1><div class="panel"><div class="score"><svg class="ring" viewBox="0 0 120 120" role="img" aria-label="Score '+a.score+' sur 100"><circle cx="60" cy="60" r="'+r+'" fill="none" stroke="var(--soft)" stroke-width="14"/><circle cx="60" cy="60" r="'+r+'" fill="none" stroke="'+col+'" stroke-width="14" stroke-linecap="round" stroke-dasharray="'+(C*a.score/100).toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 60 60)"/><text x="60" y="71" text-anchor="middle">'+a.score+'</text></svg>'+
     '<div><h2>'+(a.pwItems.length?(a.score>=80?'Très bonne santé':a.score>=50?'Peut mieux faire':'À améliorer vite'):'Rien à analyser pour l’instant')+'</h2><p class="hint">Score sur 100 : part de vos '+a.pwItems.length+' mots de passe qui sont solides, uniques et absents des fuites connues.</p>'+
     '<div class="btns" style="margin-top:10px"><button class="btn sm" type="button" data-act="hibp"'+(a.pwItems.length?'':' disabled')+'>Vérifier les fuites de données</button></div><p class="hint" id="hibp-msg">'+(a.checked?a.checked+' mot(s) de passe déjà vérifié(s).':'')+' Vérification sans révéler vos mots de passe : seuls les 5 premiers caractères d’une empreinte sont envoyés au service public « Have I Been Pwned ».</p></div></div>'+
-    '<div class="hcards">'+Object.entries(lists).map(([k,[L,t]])=>'<button class="hcard'+(k===HF?' on':'')+(L.length&&k!=='old'?' bad':'')+'" type="button" data-act="hf" data-id="'+k+'"><b>'+L.length+'</b>'+t.replace('Mots de passe ','').replace('Pas changés','Anciens :')+'</button>').join('')+'</div></div>'+
-    '<div class="panel" style="margin-top:20px"><h2>'+cur[1]+'</h2><p class="hint" style="margin:4px 0 10px">'+cur[2]+'</p>'+(cur[0].length?'<div class="items">'+cur[0].map(it=>'<button class="item" type="button" data-act="edit" data-id="'+esc(it.id)+'">'+tagHTML(it)+'<span><b>'+esc(it.title)+'</b><small>'+esc(subOf(it))+'</small></span><span class="pill bad">Changer</span></button>').join('')+'</div>':empty('Aucun. Bravo !'))+'</div>';
+    '<div class="hcards">'+Object.entries(lists).map(([k,[L,t]])=>'<button class="hcard'+(k===HF?' on':'')+(L.length&&k!=='old'?' bad':'')+'" type="button" data-act="hf" data-id="'+k+'" aria-pressed="'+(k===HF)+'"><b>'+L.length+'</b>'+t.replace('Mots de passe ','').replace('Pas changés','Anciens :')+'</button>').join('')+'</div></div>'+
+    '<div class="panel" style="margin-top:20px"><h2>'+cur[1]+'</h2><p class="hint" style="margin:4px 0 10px">'+cur[2]+'</p>'+(cur[0].length?'<div class="items">'+cur[0].map(it=>'<button class="item" type="button" data-act="edit" data-id="'+esc(it.id)+'">'+tagHTML(it)+'<span><b>'+esc(it.title)+'</b><small>'+esc(subOf(it))+'</small></span><span class="pill bad">Changer</span></button>').join('')+'</div>':'<p class="empty">Aucun. Bravo ! 🎉</p>')+'</div>';
 }
 async function hibp(){
   const a=audit(),L=a.pwItems,msg=$('#hibp-msg'),cache={};let done=0,found=0,failed=false;
@@ -469,19 +476,21 @@ async function hibp(){
 }
 /* ----- réglages ----- */
 function rSettings(){
-  $('#page').innerHTML='<h1 style="margin-bottom:18px">Réglages</h1><div class="grid2">'+
-    '<div class="panel"><h2>Sécurité</h2><dl class="kv"><dt>Identifiant</dt><dd>'+esc(USER)+'</dd><dt>Second code</dt><dd>'+((V.per||PERIOD)>=120?'Aegis, change toutes les heures':'Microsoft Authenticator, change toutes les 30 secondes')+'</dd><dt>Dernier enregistrement</dt><dd>'+esc(fmtAt(V.saved))+'</dd></dl>'+
+  $('#page').innerHTML='<h1 style="margin-bottom:1.25rem">Réglages</h1><div class="grid2">'+
+    '<div class="panel"><h2>🎨 Apparence</h2><div class="uigrid"><div><p class="lab" id="lab-theme">Couleurs</p><div class="seg" role="radiogroup" aria-labelledby="lab-theme"><label><input type="radio" name="ui-theme" value="auto"><span>Automatique</span></label><label><input type="radio" name="ui-theme" value="light"><span>☀️ Clair</span></label><label><input type="radio" name="ui-theme" value="dark"><span>🌙 Sombre</span></label></div><p class="hint">« Automatique » suit le réglage de votre téléphone ou ordinateur.</p></div><div><p class="lab" id="lab-size">Taille du texte</p><div class="seg" role="radiogroup" aria-labelledby="lab-size"><label><input type="radio" name="ui-size" value="n"><span>Normale</span></label><label><input type="radio" name="ui-size" value="l"><span style="font-size:1.1em">Grande</span></label><label><input type="radio" name="ui-size" value="xl"><span style="font-size:1.22em">Très grande</span></label></div></div></div></div>'+
+    '<div class="panel"><h2>🔒 Sécurité</h2><dl class="kv"><dt>Identifiant</dt><dd>'+esc(USER)+'</dd><dt>Second code</dt><dd>'+((V.per||PERIOD)>=120?'Aegis, change toutes les heures':'Microsoft Authenticator, change toutes les 30 secondes')+'</dd><dt>Dernier enregistrement</dt><dd>'+esc(fmtAt(V.saved))+'</dd></dl>'+
       '<div class="two" style="margin-top:14px"><div class="frow"><label for="r-autolock">Verrouiller après</label><select id="r-autolock">'+[1,3,5,15,30].map(m=>'<option value="'+m+'"'+(S.prefs.autolock===m?' selected':'')+'>'+m+' min sans utilisation</option>').join('')+'</select></div><div class="frow"><label for="r-clip">Effacer le presse-papiers</label><select id="r-clip">'+[[15,'après 15 secondes'],[30,'après 30 secondes'],[60,'après 1 minute'],[0,'jamais']].map(([v,l])=>'<option value="'+v+'"'+(S.prefs.clip===v?' selected':'')+'>'+l+'</option>').join('')+'</select></div></div>'+
       '<div class="btns" style="margin-top:14px"><button class="btn sm" data-act="pw-change" type="button">Changer le mot de passe maître</button><button class="btn sm ghost" data-act="mfa-reset" type="button">Changer d’appli de code</button><button class="btn sm ghost" data-act="rc-new" type="button">Nouveau code de secours</button></div>'+
       '<p class="hint">Tout est chiffré (AES-256) avec une clé tirée de votre mot de passe maître. Personne, pas même le créateur de l’appli, ne peut lire votre coffre sans lui.</p></div>'+
-    '<div class="panel"><h2>Transférer et sauvegarder</h2><p class="hint">Le fichier chiffré contient tout votre coffre. Sans votre mot de passe maître, il est illisible.</p><ol class="steps" style="margin-top:10px;font-size:15px"><li>Sur l’appareil à jour : <b>Télécharger le fichier chiffré</b>.</li><li>Envoyez-le sur l’autre appareil (Google Drive, câble USB, e-mail à vous-même).</li><li>Sur l’autre appareil : Réglages → <b>Importer un fichier chiffré</b>.</li></ol>'+
+    '<div class="panel"><h2>📲 Transférer et sauvegarder</h2><p class="hint">Le fichier chiffré contient tout votre coffre. Sans votre mot de passe maître, il est illisible.</p><ol class="steps" style="margin-top:.8rem;font-size:.95rem"><li>Sur l’appareil à jour : <b>Télécharger le fichier chiffré</b>.</li><li>Envoyez-le sur l’autre appareil (Google Drive, câble USB, e-mail à vous-même).</li><li>Sur l’autre appareil : Réglages → <b>Importer un fichier chiffré</b>.</li></ol>'+
       '<div class="btns" style="margin-top:14px"><button class="btn sm" data-act="vault-export" type="button">Télécharger le fichier chiffré</button><label class="btn sm ghost" for="f-vault">Importer un fichier chiffré</label><input type="file" id="f-vault" accept=".json,application/json" class="vh"></div><p class="hint">'+(S.prefs.lastExport?'Dernier fichier chiffré téléchargé le '+esc(fmtAt(S.prefs.lastExport))+'.':'Aucun fichier chiffré téléchargé pour l’instant : pensez-y, c’est aussi votre sauvegarde.')+'</p></div>'+
-    '<div class="panel"><h2>Importer depuis mon navigateur</h2><p class="hint">Récupérez les mots de passe enregistrés dans Chrome, Edge, Firefox, Bitwarden, LockSelf… sous forme de fichier CSV.</p><ol class="steps" style="margin-top:10px;font-size:15px"><li><b>Chrome / Edge</b> : Paramètres → Gestionnaire de mots de passe → Paramètres → <b>Exporter les mots de passe</b>.</li><li><b>Firefox</b> : Mots de passe → menu ⋯ → <b>Exporter les identifiants</b>.</li><li>Choisissez le fichier ici, vérifiez, puis <b>supprimez le fichier CSV</b> de votre ordinateur : il n’est pas chiffré.</li></ol>'+
+    '<div class="panel"><h2>📥 Importer depuis mon navigateur</h2><p class="hint">Récupérez les mots de passe enregistrés dans Chrome, Edge, Firefox, Bitwarden, LockSelf… sous forme de fichier CSV.</p><ol class="steps" style="margin-top:.8rem;font-size:.95rem"><li><b>Chrome / Edge</b> : Paramètres → Gestionnaire de mots de passe → Paramètres → <b>Exporter les mots de passe</b>.</li><li><b>Firefox</b> : Mots de passe → menu ⋯ → <b>Exporter les identifiants</b>.</li><li>Choisissez le fichier ici, vérifiez, puis <b>supprimez le fichier CSV</b> de votre ordinateur : il n’est pas chiffré.</li></ol>'+
       '<div class="btns" style="margin-top:14px"><label class="btn sm" for="f-csv">Choisir le fichier CSV</label><input type="file" id="f-csv" accept=".csv,text/csv" class="vh"></div></div>'+
-    '<div class="panel"><div class="ph"><h2>Dossiers</h2><button class="btn sm ghost" type="button" data-act="folder-new">+ Dossier</button></div>'+(S.folders.length?S.folders.map(f=>'<div class="field"><span></span><div class="v">'+esc(f.name)+' <small style="color:var(--mute)">('+S.items.filter(i=>i.folder===f.id).length+')</small></div><div class="fbtns"><button class="ib" type="button" data-act="folder-edit" data-id="'+esc(f.id)+'">Renommer</button><button class="ib" type="button" data-act="folder-del" data-id="'+esc(f.id)+'">Supprimer</button></div></div>').join(''):empty('Aucun dossier.'))+'</div>'+
-    '<div class="panel danger-zone"><h2>Zone sensible</h2><p class="hint">L’export CSV n’est <b>pas chiffré</b> : à n’utiliser que pour changer de gestionnaire, puis supprimez le fichier. « Supprimer l’appli de cet appareil » efface tout, accès compris : gardez un fichier chiffré avant.</p><div class="btns" style="margin-top:12px"><button class="btn sm ghost" data-act="csv-export" type="button">Exporter en clair (CSV)</button><button class="btn sm ghost danger" data-act="wipe" type="button">Vider le coffre</button><button class="btn sm ghost danger" data-act="destroy" type="button">Supprimer l’appli de cet appareil</button></div></div>'+
-    '<div class="panel"><h2>Application</h2><p class="hint">Version '+APPV+' · fonctionne aussi sans internet (sauf la vérification des fuites).</p>'+(deferredInstall?'<button class="btn sm" data-act="install" type="button" style="margin-top:10px">Installer l’appli sur cet appareil</button>':'<p class="hint">Pour l’installer : menu du navigateur → « Installer l’application » ou « Ajouter à l’écran d’accueil ».</p>')+'</div>'+
+    '<div class="panel"><div class="ph"><h2>📁 Dossiers</h2><button class="btn sm ghost" type="button" data-act="folder-new">+ Dossier</button></div>'+(S.folders.length?S.folders.map(f=>'<div class="fold"><span>'+esc(f.name)+' <small>('+S.items.filter(i=>i.folder===f.id).length+')</small></span><div class="fbtns"><button class="ib" type="button" data-act="folder-edit" data-id="'+esc(f.id)+'">Renommer</button><button class="ib" type="button" data-act="folder-del" data-id="'+esc(f.id)+'">Supprimer</button></div></div>').join(''):empty('Aucun dossier.'))+'</div>'+
+    '<div class="panel danger-zone"><h2>⚠️ Zone sensible</h2><p class="hint">L’export CSV n’est <b>pas chiffré</b> : à n’utiliser que pour changer de gestionnaire, puis supprimez le fichier. « Supprimer l’appli de cet appareil » efface tout, accès compris : gardez un fichier chiffré avant.</p><div class="btns" style="margin-top:12px"><button class="btn sm ghost" data-act="csv-export" type="button">Exporter en clair (CSV)</button><button class="btn sm ghost danger" data-act="wipe" type="button">Vider le coffre</button><button class="btn sm ghost danger" data-act="destroy" type="button">Supprimer l’appli de cet appareil</button></div></div>'+
+    '<div class="panel"><h2>📱 Application</h2><p class="hint">Version '+APPV+' · fonctionne aussi sans internet (sauf la vérification des fuites).</p>'+(deferredInstall?'<button class="btn sm" data-act="install" type="button" style="margin-top:10px">Installer l’appli sur cet appareil</button>':'<p class="hint">Pour l’installer : menu du navigateur → « Installer l’application » ou « Ajouter à l’écran d’accueil ».</p>')+'</div>'+
     '</div>';
+  syncUi();
 }
 
 /* ================= formulaires ================= */
@@ -539,7 +548,7 @@ function mfaForm(){
 function rcForm(){
   openModal('Nouveau code de secours','<p class="hint" style="margin:0">L’ancien code de secours ne marchera plus. Confirmez avec votre mot de passe maître.</p><div class="frow"><label for="f-old">Mot de passe maître</label><input id="f-old" type="password" autocomplete="current-password"></div>',
   ()=>{asyncOk(async()=>{let raw;try{raw=await unwrapDek(val('f-old'),V.pw,aadFor(V.user))}catch(e){return 'Mot de passe incorrect.'}const rc=b32enc(rand(20));V.rc=await wrapDek(rc,RC_ITER,raw,aadFor(V.user));raw.fill(0);await saveVault();
-    setTimeout(()=>openModal('Votre nouveau code de secours','<div class="secret" style="font-size:18px">'+esc(fmtRc(rc))+'</div><div class="callout warn">Recopiez-le sur papier et rangez-le. Il remplace l’ancien.</div>',()=>{},'C’est noté'),50)});return 'busy'},'Générer');
+    setTimeout(()=>openModal('Votre nouveau code de secours','<div class="secret big">'+esc(fmtRc(rc))+'</div><div class="callout warn">Recopiez-le sur papier et rangez-le. Il remplace l’ancien.</div>',()=>{},'C’est noté'),50)});return 'busy'},'Générer');
 }
 async function exportVault(){await flush();S.prefs.lastExport=nowIso();await flush();download('mes-mots-de-passe-chiffre-'+today()+'.json',JSON.stringify(V),'application/json');toast('Fichier chiffré téléchargé (dossier Téléchargements).');render()}
 function mergeInto(other){
@@ -580,7 +589,8 @@ function fieldVal(spec){const [id,key]=[spec.slice(0,spec.lastIndexOf(':')),spec
 const revT={};
 const A={
   'new':()=>itemForm(),'edit':id=>itemForm(id),
-  'open':id=>{SEL=id;renderList();renderDetail();$('#detail').classList.add('open')},
+  'open':id=>{SEL=id;renderList();renderDetail();$('#detail').classList.add('open');if(narrow())setTimeout(()=>$('#detail .backbtn')?.focus(),30)},
+  'theme':()=>{if(window.UI)UI.set({theme:UI.dark()?'light':'dark'})},
   'close-detail':()=>{$('#detail').classList.remove('open');SEL=null;renderList();renderDetail()},
   'filter':id=>{FL=id;SEL=null;if(page()!=='coffre')location.hash='#coffre';else render()},
   'page':id=>{location.hash='#'+id},
@@ -598,7 +608,7 @@ const A={
   'pw-change':()=>pwForm(),'mfa-reset':()=>mfaForm(),'rc-new':()=>rcForm(),'vault-export':()=>exportVault(),
   'csv-export':()=>ask('Exporter en clair ?','Le fichier CSV contiendra <b>tous vos mots de passe lisibles par n’importe qui</b>. À n’utiliser que pour changer de gestionnaire, puis supprimez-le. Continuer ?','Exporter',()=>download('mots-de-passe-'+today()+'.csv',csvExport(),'text/csv;charset=utf-8')),
   'wipe':()=>ask('Vider le coffre ?','Tous les éléments et dossiers seront effacés. Votre identifiant, mot de passe maître et code restent les mêmes.','Vider',()=>commit('Coffre vidé',()=>{const p=S.prefs;S=blank();S.prefs=p;SEL=null})),
-  'destroy':()=>ask('Supprimer l’appli de cet appareil ?','Tout sera effacé de cet appareil, y compris votre accès. Sans fichier chiffré de sauvegarde, vos mots de passe seront perdus définitivement.','Tout supprimer',async()=>{await Store.del('vault');try{localStorage.removeItem('mp-lastuser');localStorage.removeItem('mp-guard')}catch(e){}clearDom();V=null;gWelcome()}),
+  'destroy':()=>ask('Supprimer l’appli de cet appareil ?','Tout sera effacé de cet appareil, y compris votre accès. Sans fichier chiffré de sauvegarde, vos mots de passe seront perdus définitivement.','Tout supprimer',async()=>{await Store.del('vault');try{localStorage.removeItem('mp-lastuser');localStorage.removeItem('mp-guard')}catch(e){}if(window.UI)UI.clear();clearDom();V=null;gWelcome()}),
   'lock':()=>lock(),'install':()=>doInstall(),'m-close':()=>closeModal()
 };
 document.getElementById('app').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled||!S)return;const f=A[b.dataset.act];if(f){e.preventDefault();f(b.dataset.id)}});
@@ -615,6 +625,8 @@ let qT=null;
 $('#q').addEventListener('input',e=>{Q=e.target.value;clearTimeout(qT);qT=setTimeout(()=>{if(!S)return;if(page()!=='coffre'){location.hash='#coffre';return}SEL=null;renderList();renderDetail()},120)});
 document.getElementById('app').addEventListener('change',async e=>{
   const el=e.target;if(!S)return;
+  if(el.name==='ui-theme'){UI.set({theme:el.value});toast('Couleurs : '+({auto:'automatiques',light:'mode clair',dark:'mode sombre'})[el.value]);return}
+  if(el.name==='ui-size'){UI.set({size:el.value});toast('Taille du texte : '+({n:'normale',l:'grande',xl:'très grande'})[el.value]);return}
   if(el.id==='sort'){SORT=el.value;renderList()}
   else if(el.id==='r-autolock'){S.prefs.autolock=+el.value;save();toast('Verrouillage automatique : '+el.value+' min')}
   else if(el.id==='r-clip'){S.prefs.clip=+el.value;save();toast('Réglage enregistré')}
@@ -629,6 +641,9 @@ document.getElementById('app').addEventListener('input',e=>{const el=e.target;if
 });
 document.getElementById('app').addEventListener('change',e=>{if(e.target.id==='g-len'||e.target.id==='g-words'){save();rGen()}});
 addEventListener('hashchange',()=>{if(S){render();scrollTo(0,0)}});
+$('#skip')?.addEventListener('click',()=>$('#main')?.focus());
+addEventListener('ui-change',()=>{updTheme();if(S)syncUi()});
+if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventListener('change',updTheme);
 addEventListener('pagehide',()=>{if(pendingSave){clearTimeout(pendingSave);pendingSave=null;flush()}});
 
 /* ================= démarrage ================= */
