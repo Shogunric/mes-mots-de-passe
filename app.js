@@ -158,10 +158,11 @@ function mergeData(L,R){
   [...(L.deleted||[]),...(R.deleted||[])].forEach(d=>{const t=Date.parse(d.at)||0,k='items:'+d.id;if(t&&!(gone[k]>=t))gone[k]=t});
   const lim=Date.now()-400*864e5;Object.keys(gone).forEach(k=>{if(gone[k]<lim)delete gone[k]});
   const out={v:1,gone};
-  COLS.forEach(c=>{const m=new Map();L[c].forEach(r=>m.set(c+':'+r.id,r));R[c].forEach(r=>{const k=c+':'+r.id,ex=m.get(k);if(!ex||uOf(c,r)>uOf(c,ex))m.set(k,r)});
+  COLS.forEach(c=>{const m=new Map();L[c].forEach(r=>m.set(c+':'+r.id,r));R[c].forEach(r=>{const k=c+':'+r.id,ex=m.get(k),a=uOf(c,r),b=ex?uOf(c,ex):0;if(!ex||a>b||(a===b&&JSON.stringify(r)>JSON.stringify(ex)))m.set(k,r)});
     out[c]=[...m].filter(([k,r])=>{const g=gone[k];return !g||uOf(c,r)>g}).map(([,r])=>clone(r))});
   const tomb={};[...(L.deleted||[]),...(R.deleted||[])].forEach(d=>{if(!tomb[d.id]||d.at>tomb[d.id])tomb[d.id]=d.at});out.deleted=Object.entries(tomb).map(([id,at])=>({id,at}));
-  out.prefs={...((R.prefs.u||0)>(L.prefs.u||0)?R.prefs:L.prefs)};const sy=L.prefs.sync||R.prefs.sync;if(sy)out.prefs.sync=sy;else delete out.prefs.sync;out.prefs.lastExport=L.prefs.lastExport||'';
+  const pj=x=>{const {sync,lastExport,...r}=x||{};return JSON.stringify(r)},pu=x=>(x&&x.u)||0;
+  out.prefs={...((pu(R.prefs)>pu(L.prefs)||(pu(R.prefs)===pu(L.prefs)&&pj(R.prefs)>pj(L.prefs)))?R.prefs:L.prefs)};const sy=L.prefs.sync||R.prefs.sync;if(sy)out.prefs.sync=sy;else delete out.prefs.sync;out.prefs.lastExport=L.prefs.lastExport||'';
   return out;
 }
 function canon(st){const o={};COLS.forEach(c=>{o[c]=st[c].map(r=>JSON.stringify(r)).sort()});o.gone=Object.keys(st.gone||{}).sort().map(k=>k+'='+st.gone[k]);o.deleted=(st.deleted||[]).map(d=>d.id+'='+d.at).sort();const {sync,lastExport,...pr}=st.prefs||{};o.prefs=JSON.stringify(pr);return JSON.stringify(o)}
