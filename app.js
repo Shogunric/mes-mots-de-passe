@@ -1,7 +1,7 @@
 /* Mes mots de passe — coffre local chiffré. Les données ne quittent jamais l'appareil. */
 'use strict';
 {
-const APPV='1.3.0';
+const APPV='1.3.1';
 /* ================= outils ================= */
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
