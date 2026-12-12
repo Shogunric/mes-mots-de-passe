@@ -1,7 +1,7 @@
 /* Mes mots de passe — coffre local chiffré. Les données ne quittent jamais l'appareil. */
 'use strict';
 {
-const APPV='1.2.0';
+const APPV='1.3.0';
 /* ================= outils ================= */
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -527,8 +527,10 @@ async function copyText(t,what){
 /* ================= rendu ================= */
 const PAGES=['coffre','generateur','sante','reglages'];
 const page=()=>{const h=location.hash.slice(1);return PAGES.includes(h)?h:'coffre'};
+let lastPage='',animT=0;
 function render(){
   if(!S)return;const p=page();renderSide();
+  if(p!==lastPage){lastPage=p;const m=document.getElementById('main');if(m&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)){m.classList.remove('anim');void m.offsetWidth;m.classList.add('anim');clearTimeout(animT);animT=setTimeout(()=>m.classList.remove('anim'),1200)}}
   const vault=p==='coffre';$('#shell').hidden=false;$('#listcol').hidden=!vault;$('#detail').hidden=!vault;$('#page').hidden=vault;
   if(vault){$('#shell').style.gridTemplateColumns='';renderList();renderDetail()}
   else{$('#shell').hidden=true;({generateur:rGen,sante:rHealth,reglages:rSettings})[p]()}
@@ -558,7 +560,8 @@ function renderList(){
   $('#listcol').innerHTML='<div class="lhead"><h1>'+esc(Q?'Recherche « '+Q+' »':flTitle())+'</h1><select id="sort" aria-label="Trier"><option value="name"'+(SORT==='name'?' selected':'')+'>Nom A → Z</option><option value="recent"'+(SORT==='recent'?' selected':'')+'>Modifiés récemment</option></select></div>'+
     '<p class="hint lcount">'+L.length+' élément'+(L.length>1?'s':'')+'</p>'+
     (L.length?'<div class="panel listpanel"><div class="items">'+L.map(it=>{const flags=(it.fav?'<span class="pill fav" title="Favori">★</span>':'')+(a.breached.includes(it)?'<span class="pill bad">exposé</span>':a.weak.includes(it)?'<span class="pill bad">faible</span>':a.reused.includes(it)?'<span class="pill bad">réutilisé</span>':'');
-      return '<button class="item'+(it.id===SEL?' on':'')+'" type="button" data-act="open" data-id="'+esc(it.id)+'">'+tagHTML(it)+'<span><b>'+esc(it.title)+'</b><small>'+esc(subOf(it))+'</small></span><span class="flags">'+flags+'</span></button>'}).join('')+'</div></div>':empty('Aucun élément ne correspond.'));
+      const ck=it.type==='login'||it.type==='wifi'?'pw':it.type==='card'?'number':'',qc=ck&&it.fields[ck]?'<button class="ib qc" type="button" data-act="copy" data-id="'+esc(it.id+':'+ck)+'" title="Copier le '+(ck==='pw'?'mot de passe':'numéro')+'" aria-label="Copier le '+(ck==='pw'?'mot de passe':'numéro')+' de '+esc(it.title)+'">'+ICON_COPY+'</button>':'';
+      return '<div class="irow"><button class="item'+(it.id===SEL?' on':'')+'" type="button" data-act="open" data-id="'+esc(it.id)+'">'+tagHTML(it)+'<span><b>'+esc(it.title)+'</b><small>'+esc(subOf(it))+'</small></span><span class="flags">'+flags+'</span></button>'+qc+'</div>'}).join('')+'</div></div>':empty('Aucun élément ne correspond.'));
 }
 function fieldRow(it,key,label,o){
   const v=it.fields[key];if(!v)return '';const secret=o&&o.secret,shown=!secret||REVEAL.has(it.id+':'+key),mono=o&&o.mono,id=esc(it.id+':'+key);
@@ -573,7 +576,7 @@ const ICON_HIDE='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="tr
 const ICON_COPY='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
 function renderDetail(){
   const d=$('#detail'),it=SEL&&S.items.find(x=>x.id===SEL);
-  if(!it){SEL=null;d.classList.remove('open');d.innerHTML=S.items.length?'<div class="emptybig"><span class="big-ico" aria-hidden="true">👈</span><h2>Choisissez un élément</h2><p class="hint" style="margin:0">Cliquez sur un élément de la liste pour voir son identifiant et son mot de passe, et les copier en un clic.</p></div>':'';return}
+  if(!it){SEL=null;d.classList.remove('open');d.innerHTML=S.items.length?'<div class="emptybig"><span class="big-ico" aria-hidden="true">👈</span><h2>Choisissez un élément</h2><p class="hint" style="margin:0">Astuce : l’icône de copie dans la liste copie le mot de passe directement.</p></div>':'';return}
   d.classList.add('open');const f=it.fields;let rows='';
   if(it.type==='login')rows=fieldRow(it,'user','Identifiant ou e-mail')+fieldRow(it,'pw','Mot de passe',{secret:true})+fieldRow(it,'url','Adresse du site');
   if(it.type==='card')rows=fieldRow(it,'holder','Titulaire')+fieldRow(it,'number','Numéro de carte',{secret:true,mono:true})+fieldRow(it,'exp','Expiration',{mono:true})+fieldRow(it,'cvv','Cryptogramme',{secret:true,mono:true});
@@ -816,7 +819,9 @@ const A={
   'destroy':()=>ask('Supprimer l’appli de cet appareil ?','Tout sera effacé de cet appareil, y compris votre accès. Sans fichier chiffré de sauvegarde, vos mots de passe seront perdus définitivement.','Tout supprimer',async()=>{await Store.del('vault');try{localStorage.removeItem('mp-lastuser');localStorage.removeItem('mp-guard');localStorage.removeItem(SYNC_LS)}catch(e){}if(window.UI)UI.clear();clearDom();V=null;gWelcome()}),
   'lock':()=>lock(),'install':()=>doInstall(),'m-close':()=>closeModal()
 };
-document.getElementById('app').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled||!S)return;const f=A[b.dataset.act];if(f){e.preventDefault();f(b.dataset.id)}});
+document.getElementById('app').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled||!S)return;const f=A[b.dataset.act];if(f){e.preventDefault();f(b.dataset.id,b);if(b.dataset.act==='copy'){b.classList.remove('done');void b.offsetWidth;b.classList.add('done');setTimeout(()=>b.classList.remove('done'),900)}}});
+/* touche « / » : aller à la recherche */
+document.addEventListener('keydown',e=>{if(e.key!=='/'||!S||e.ctrlKey||e.metaKey||e.altKey)return;const a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT'||a.isContentEditable))return;const q=document.getElementById('q');if(q&&q.offsetParent){e.preventDefault();q.focus();q.select()}});
 $('#mform').addEventListener('submit',e=>{e.preventDefault();if(!mOk)return;const r=mOk();if(r==='busy')return;if(typeof r==='string'){$('#merr').textContent=r;return}closeModal()});
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#modal').hidden)closeModal();else if($('#detail').classList.contains('open'))A['close-detail']()}});

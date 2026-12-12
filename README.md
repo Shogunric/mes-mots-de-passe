@@ -43,3 +43,9 @@ Réglages → « Télécharger le fichier chiffré », puis sur l'autre appareil
 - Fusion intelligente : chaque élément garde sa date de modification ; les suppressions sont reprises sur les autres appareils ; un changement de mot de passe ou d’appli de code s’applique partout.
 - Hors ligne, l’appli marche normalement et rattrape la synchro dès que la connexion revient.
 - Préparer GitHub (une seule fois) : un dépôt privé + une clé « fine-grained » limitée à ce dépôt, avec la seule permission **Contents : Read and write**. Mes comptes et Mes mots de passe peuvent partager le même dépôt et la même clé (deux fichiers différents).
+
+## Nouveautés 1.3.0 : plus rapide et plus vivant
+- **Copier le mot de passe en un geste** depuis la liste (icône à droite de chaque ligne), sans ouvrir la fiche. L’icône réagit quand c’est copié.
+- **Touche « / »** (ordinateur) : va directement à la recherche.
+- **Mouvements** : la liste et les fiches apparaissent en douceur, les fenêtres montent du bas (désactivés si l’appareil demande moins d’animations).
+- Textes raccourcis.
